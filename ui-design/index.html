@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TestFlow — 测试管理平台</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+<style>
+  :root {
+    --primary: #4F46E5;
+    --primary-light: #EEF2FF;
+    --primary-hover: #4338CA;
+    --success: #059669;
+    --success-light: #ECFDF5;
+    --danger: #DC2626;
+    --danger-light: #FEF2F2;
+    --warning: #D97706;
+    --warning-light: #FFFBEB;
+    --info: #2563EB;
+    --info-light: #EFF6FF;
+    --gray-50: #F9FAFB;
+    --gray-100: #F3F4F6;
+    --gray-200: #E5E7EB;
+    --gray-300: #D1D5DB;
+    --gray-400: #9CA3AF;
+    --gray-500: #6B7280;
+    --gray-600: #4B5563;
+    --gray-700: #374151;
+    --gray-800: #1F2937;
+    --gray-900: #111827;
+    --sidebar-w: 220px;
+    --topbar-h: 56px;
+    --radius: 8px;
+    --radius-lg: 12px;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.05);
+    --shadow: 0 1px 3px rgba(0,0,0,.1), 0 1px 2px rgba(0,0,0,.06);
+    --shadow-md: 0 4px 6px -1px rgba(0,0,0,.1);
+    --transition: 150ms ease;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif; font-size: 14px; color: var(--gray-800); background: var(--gray-50); line-height: 1.6; }
+
+  /* Layout */
+  .app { display: flex; height: 100vh; overflow: hidden; }
+  .sidebar { width: var(--sidebar-w); background: var(--gray-900); color: #fff; display: flex; flex-direction: column; flex-shrink: 0; }
+  .sidebar-brand { padding: 16px 20px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid rgba(255,255,255,.08); }
+  .sidebar-brand-icon { width: 32px; height: 32px; background: var(--primary); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .sidebar-brand-text { font-size: 16px; font-weight: 600; letter-spacing: -.3px; }
+  .sidebar-nav { flex: 1; padding: 12px 8px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; color: var(--gray-400); cursor: pointer; transition: all var(--transition); font-size: 14px; margin-bottom: 2px; user-select: none; }
+  .nav-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+  .nav-item.active { background: var(--primary); color: #fff; }
+  .nav-item i { width: 20px; text-align: center; font-size: 15px; }
+  .nav-section { padding: 8px 12px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--gray-500); margin-top: 8px; }
+  .sidebar-footer { padding: 12px 16px; border-top: 1px solid rgba(255,255,255,.08); display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: #fff; flex-shrink: 0; }
+  .sidebar-footer span { font-size: 13px; color: var(--gray-300); }
+
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .topbar { height: var(--topbar-h); background: #fff; border-bottom: 1px solid var(--gray-200); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; flex-shrink: 0; }
+  .topbar-left { display: flex; align-items: center; gap: 16px; }
+  .topbar-breadcrumb { display: flex; align-items: center; gap: 6px; color: var(--gray-500); font-size: 13px; }
+  .topbar-breadcrumb .sep { color: var(--gray-300); }
+  .topbar-breadcrumb .current { color: var(--gray-800); font-weight: 500; }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+  .topbar-search { position: relative; }
+  .topbar-search input { padding: 7px 12px 7px 32px; border: 1px solid var(--gray-200); border-radius: 8px; font-size: 13px; width: 240px; outline: none; transition: all var(--transition); background: var(--gray-50); }
+  .topbar-search input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,.1); background: #fff; }
+  .topbar-search i { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--gray-400); font-size: 13px; }
+  .icon-btn { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--gray-200); background: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--gray-500); transition: all var(--transition); position: relative; }
+  .icon-btn:hover { background: var(--gray-50); color: var(--gray-700); }
+  .icon-btn .badge { position: absolute; top: -3px; right: -3px; width: 16px; height: 16px; background: var(--danger); color: #fff; font-size: 10px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+
+  .content { flex: 1; overflow-y: auto; padding: 24px; }
+
+  /* Buttons */
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; border: 1px solid transparent; transition: all var(--transition); user-select: none; white-space: nowrap; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-outline { background: #fff; color: var(--gray-700); border-color: var(--gray-300); }
+  .btn-outline:hover { background: var(--gray-50); border-color: var(--gray-400); }
+  .btn-ghost { background: transparent; color: var(--gray-600); border: none; }
+  .btn-ghost:hover { background: var(--gray-100); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-danger:hover { background: #B91C1C; }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-success:hover { background: #047857; }
+
+  /* Tags / Badges */
+  .tag { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+  .tag-p0 { background: var(--danger-light); color: var(--danger); }
+  .tag-p1 { background: var(--warning-light); color: var(--warning); }
+  .tag-p2 { background: var(--info-light); color: var(--info); }
+  .tag-p3 { background: var(--gray-100); color: var(--gray-600); }
+  .tag-pass { background: var(--success-light); color: var(--success); }
+  .tag-fail { background: var(--danger-light); color: var(--danger); }
+  .tag-block { background: var(--warning-light); color: var(--warning); }
+  .tag-skip { background: var(--info-light); color: var(--info); }
+  .tag-pending { background: var(--gray-100); color: var(--gray-500); }
+  .tag-fatal { background: #7C2D12; color: #FDBA74; }
+  .tag-severe { background: var(--danger-light); color: var(--danger); }
+  .tag-normal { background: var(--warning-light); color: var(--warning); }
+  .tag-tip { background: var(--info-light); color: var(--info); }
+  .tag-status-new { background: var(--info-light); color: var(--info); }
+  .tag-status-confirmed { background: #E0E7FF; color: #4338CA; }
+  .tag-status-fixing { background: var(--warning-light); color: var(--warning); }
+  .tag-status-fixed { background: var(--success-light); color: var(--success); }
+  .tag-status-verified { background: #ECFDF5; color: #047857; }
+  .tag-status-closed { background: var(--gray-100); color: var(--gray-500); }
+
+  /* Cards */
+  .card { background: #fff; border: 1px solid var(--gray-200); border-radius: var(--radius-lg); overflow: hidden; }
+  .card-header { padding: 16px 20px; border-bottom: 1px solid var(--gray-100); display: flex; align-items: center; justify-content: space-between; }
+  .card-header h3 { font-size: 14px; font-weight: 600; }
+  .card-body { padding: 20px; }
+
+  /* Stat cards */
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .stat-card { background: #fff; border: 1px solid var(--gray-200); border-radius: var(--radius-lg); padding: 20px; }
+  .stat-card .label { font-size: 13px; color: var(--gray-500); margin-bottom: 8px; }
+  .stat-card .value { font-size: 28px; font-weight: 600; color: var(--gray-900); }
+  .stat-card .sub { font-size: 12px; color: var(--gray-400); margin-top: 4px; }
+  .stat-card.accent-primary { border-left: 3px solid var(--primary); }
+  .stat-card.accent-success { border-left: 3px solid var(--success); }
+  .stat-card.accent-danger { border-left: 3px solid var(--danger); }
+  .stat-card.accent-warning { border-left: 3px solid var(--warning); }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  table th, table td { padding: 10px 16px; text-align: left; border-bottom: 1px solid var(--gray-100); font-size: 13px; }
+  table th { background: var(--gray-50); font-weight: 500; color: var(--gray-600); font-size: 12px; text-transform: uppercase; letter-spacing: .3px; white-space: nowrap; }
+  table td { color: var(--gray-700); }
+  table tbody tr { transition: background var(--transition); }
+  table tbody tr:hover { background: var(--gray-50); }
+  .table-link { color: var(--primary); cursor: pointer; }
+  .table-link:hover { text-decoration: underline; }
+
+  /* Tree */
+  .tree-panel { width: 280px; background: #fff; border-right: 1px solid var(--gray-200); overflow-y: auto; flex-shrink: 0; }
+  .tree-header { padding: 12px 16px; border-bottom: 1px solid var(--gray-100); display: flex; align-items: center; justify-content: space-between; }
+  .tree-header h4 { font-size: 13px; font-weight: 600; }
+  .tree-list { padding: 8px; }
+  .tree-item { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; color: var(--gray-700); transition: all var(--transition); }
+  .tree-item:hover { background: var(--gray-50); }
+  .tree-item.active { background: var(--primary-light); color: var(--primary); font-weight: 500; }
+  .tree-item i { font-size: 12px; color: var(--gray-400); width: 16px; text-align: center; }
+  .tree-item.active i { color: var(--primary); }
+  .tree-item .count { margin-left: auto; font-size: 11px; color: var(--gray-400); background: var(--gray-100); padding: 1px 6px; border-radius: 10px; }
+  .tree-group { padding-left: 16px; }
+
+  /* Panels */
+  .split-panel { display: flex; height: calc(100vh - var(--topbar-h) - 48px); }
+  .split-panel .right-panel { flex: 1; overflow-y: auto; padding: 20px; }
+
+  /* Forms */
+  .form-group { margin-bottom: 16px; }
+  .form-group label { display: block; font-size: 13px; font-weight: 500; color: var(--gray-700); margin-bottom: 6px; }
+  .form-group label .req { color: var(--danger); }
+  .form-input { width: 100%; padding: 8px 12px; border: 1px solid var(--gray-300); border-radius: 8px; font-size: 14px; outline: none; transition: all var(--transition); background: #fff; }
+  .form-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,.1); }
+  textarea.form-input { resize: vertical; min-height: 80px; }
+  select.form-input { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236B7280' d='M3 5l3 3 3-3'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; }
+  .form-row { display: flex; gap: 16px; }
+  .form-row .form-group { flex: 1; }
+
+  /* Modal */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 1000; align-items: center; justify-content: center; }
+  .modal-overlay.show { display: flex; }
+  .modal { background: #fff; border-radius: var(--radius-lg); width: 560px; max-height: 85vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,.2); }
+  .modal-header { padding: 20px 24px; border-bottom: 1px solid var(--gray-200); display: flex; align-items: center; justify-content: space-between; }
+  .modal-header h3 { font-size: 16px; font-weight: 600; }
+  .modal-header .close-btn { width: 32px; height: 32px; border-radius: 8px; border: none; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; color: var(--gray-400); transition: all var(--transition); }
+  .modal-header .close-btn:hover { background: var(--gray-100); color: var(--gray-600); }
+  .modal-body { padding: 24px; }
+  .modal-footer { padding: 16px 24px; border-top: 1px solid var(--gray-200); display: flex; justify-content: flex-end; gap: 8px; }
+
+  /* Progress bar */
+  .progress-bar { height: 6px; background: var(--gray-200); border-radius: 3px; overflow: hidden; }
+  .progress-bar .fill { height: 100%; border-radius: 3px; transition: width .3s ease; }
+  .progress-bar .fill-green { background: var(--success); }
+  .progress-bar .fill-red { background: var(--danger); }
+  .progress-bar .fill-blue { background: var(--info); }
+
+  /* Pagination */
+  .pagination { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; }
+  .pagination-info { font-size: 13px; color: var(--gray-500); }
+  .pagination-pages { display: flex; gap: 4px; }
+  .page-btn { width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--gray-200); background: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; cursor: pointer; transition: all var(--transition); color: var(--gray-600); }
+  .page-btn:hover { background: var(--gray-50); }
+  .page-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  /* Filter bar */
+  .filter-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .filter-bar select, .filter-bar input { padding: 7px 12px; border: 1px solid var(--gray-200); border-radius: 8px; font-size: 13px; background: #fff; outline: none; }
+  .filter-bar select { min-width: 120px; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 0; border-bottom: 2px solid var(--gray-200); margin-bottom: 20px; }
+  .tab { padding: 10px 16px; font-size: 14px; color: var(--gray-500); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all var(--transition); user-select: none; }
+  .tab:hover { color: var(--gray-700); }
+  .tab.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 500; }
+
+  /* Execution panel */
+  .exec-card { background: #fff; border: 1px solid var(--gray-200); border-radius: var(--radius-lg); padding: 24px; margin-bottom: 16px; }
+  .exec-card .step-list { list-style: none; }
+  .exec-card .step-list li { padding: 8px 12px; border-left: 3px solid var(--gray-200); margin-bottom: 4px; font-size: 13px; color: var(--gray-700); }
+  .exec-actions { display: flex; gap: 8px; margin-top: 16px; }
+
+  /* Chart placeholders */
+  .chart-container { position: relative; }
+  .donut-chart { width: 160px; height: 160px; border-radius: 50%; position: relative; }
+  .donut-chart .center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; }
+  .donut-chart .center .pct { font-size: 24px; font-weight: 600; color: var(--gray-800); }
+  .donut-chart .center .lbl { font-size: 11px; color: var(--gray-500); }
+  .bar-chart { display: flex; flex-direction: column; gap: 8px; }
+  .bar-row { display: flex; align-items: center; gap: 12px; }
+  .bar-row .bar-label { width: 60px; font-size: 12px; color: var(--gray-600); text-align: right; }
+  .bar-row .bar-track { flex: 1; height: 24px; background: var(--gray-100); border-radius: 4px; overflow: hidden; position: relative; }
+  .bar-row .bar-fill { height: 100%; border-radius: 4px; display: flex; align-items: center; padding-left: 8px; font-size: 11px; color: #fff; font-weight: 500; min-width: 32px; }
+
+  /* Report */
+  .report-section { margin-bottom: 32px; }
+  .report-section h3 { font-size: 15px; font-weight: 600; color: var(--gray-800); margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--gray-200); }
+  .report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+
+  /* Page visibility */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* Toast */
+  .toast { position: fixed; top: 24px; right: 24px; background: var(--gray-800); color: #fff; padding: 12px 20px; border-radius: 8px; font-size: 13px; z-index: 2000; display: none; align-items: center; gap: 8px; box-shadow: var(--shadow-md); }
+  .toast.show { display: flex; }
+
+  /* Bug detail timeline */
+  .timeline { position: relative; padding-left: 24px; }
+  .timeline::before { content: ''; position: absolute; left: 8px; top: 0; bottom: 0; width: 2px; background: var(--gray-200); }
+  .timeline-item { position: relative; padding-bottom: 16px; }
+  .timeline-item::before { content: ''; position: absolute; left: -20px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--primary); border: 2px solid #fff; }
+  .timeline-item .time { font-size: 11px; color: var(--gray-400); }
+  .timeline-item .desc { font-size: 13px; color: var(--gray-700); }
+
+  /* Empty state */
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--gray-400); }
+  .empty-state i { font-size: 48px; margin-bottom: 16px; }
+  .empty-state p { font-size: 14px; margin-bottom: 16px; }
+
+  /* Checkbox */
+  .checkbox { width: 16px; height: 16px; border: 1.5px solid var(--gray-300); border-radius: 4px; cursor: pointer; appearance: none; -webkit-appearance: none; background: #fff; position: relative; }
+  .checkbox:checked { background: var(--primary); border-color: var(--primary); }
+  .checkbox:checked::after { content: ''; position: absolute; top: 2px; left: 5px; width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+
+  /* Iteration status dot */
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+  .status-dot.green { background: var(--success); }
+  .status-dot.blue { background: var(--info); }
+  .status-dot.gray { background: var(--gray-400); }
+  .status-dot.orange { background: var(--warning); }
+
+  /* Step editor */
+  .step-editor { border: 1px solid var(--gray-200); border-radius: 8px; overflow: hidden; }
+  .step-row { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--gray-100); }
+  .step-row .step-num { width: 24px; height: 24px; background: var(--primary-light); color: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; flex-shrink: 0; }
+  .step-row input { flex: 1; border: none; outline: none; font-size: 13px; padding: 4px 0; }
+  .step-row .remove-step { color: var(--gray-400); cursor: pointer; font-size: 12px; }
+  .step-row .remove-step:hover { color: var(--danger); }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="sidebar-brand-icon"><i class="fas fa-vial"></i></div>
+      <span class="sidebar-brand-text">TestFlow</span>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">测试管理</div>
+      <div class="nav-item active" onclick="switchPage('testcases')">
+        <i class="fas fa-list-check"></i><span>测试用例</span>
+      </div>
+      <div class="nav-item" onclick="switchPage('iterations')">
+        <i class="fas fa-rotate"></i><span>迭代管理</span>
+      </div>
+      <div class="nav-item" onclick="switchPage('execution')">
+        <i class="fas fa-play-circle"></i><span>用例执行</span>
+      </div>
+      <div class="nav-section">质量保障</div>
+      <div class="nav-item" onclick="switchPage('bugs')">
+        <i class="fas fa-bug"></i><span>缺陷管理</span>
+      </div>
+      <div class="nav-item" onclick="switchPage('reports')">
+        <i class="fas fa-chart-pie"></i><span>测试报告</span>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="avatar">QA</div>
+      <span>张三</span>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="topbar-breadcrumb" id="breadcrumb">
+          <span>TestFlow</span><span class="sep">/</span><span class="current">测试用例</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="topbar-search">
+          <i class="fas fa-search"></i>
+          <input type="text" placeholder="搜索用例、Bug、迭代...">
+        </div>
+        <div class="icon-btn" title="通知"><i class="fas fa-bell"></i><span class="badge">3</span></div>
+        <div class="icon-btn" title="设置"><i class="fas fa-cog"></i></div>
+      </div>
+    </header>
+
+    <!-- ===== PAGE: Test Cases ===== -->
+    <div id="page-testcases" class="page active">
+      <div class="split-panel">
+        <!-- Tree -->
+        <div class="tree-panel">
+          <div class="tree-header">
+            <h4>用例目录</h4>
+            <button class="btn btn-sm btn-ghost" onclick="showToast('新建目录成功')"><i class="fas fa-plus"></i></button>
+          </div>
+          <div class="tree-list">
+            <div class="tree-item active"><i class="fas fa-folder"></i><span>全部用例</span><span class="count">128</span></div>
+            <div class="tree-item" style="padding-left:24px"><i class="fas fa-folder"></i><span>用户模块</span><span class="count">34</span></div>
+            <div class="tree-group">
+              <div class="tree-item"><i class="fas fa-file-lines"></i><span>登录功能</span><span class="count">12</span></div>
+              <div class="tree-item"><i class="fas fa-file-lines"></i><span>注册功能</span><span class="count">8</span></div>
+              <div class="tree-item"><i class="fas fa-file-lines"></i><span>个人信息</span><span class="count">14</span></div>
+            </div>
+            <div class="tree-item" style="padding-left:24px"><i class="fas fa-folder"></i><span>订单模块</span><span class="count">42</span></div>
+            <div class="tree-group">
+              <div class="tree-item"><i class="fas fa-file-lines"></i><span>创建订单</span><span class="count">18</span></div>
+              <div class="tree-item"><i class="fas fa-file-lines"></i><span>支付流程</span><span class="count">16</span></div>
+              <div class="tree-item"><i class="fas fa-file-lines"></i><span>退款流程</span><span class="count">8</span></div>
+            </div>
+            <div class="tree-item" style="padding-left:24px"><i class="fas fa-folder"></i><span>商品模块</span><span class="count">28</span></div>
+            <div class="tree-group">
+              <div class="tree-item"><i class="fas fa-file-lines"></i><span>商品列表</span><span class="count">10</span></div>
+              <div class="tree-item"><i class="fas fa-file-lines"></i><span>商品详情</span><span class="count">12</span></div>
+              <div class="tree-item"><i class="fas fa-file-lines"></i><span>商品搜索</span><span class="count">6</span></div>
+            </div>
+            <div class="tree-item" style="padding-left:24px"><i class="fas fa-folder"></i><span>后台管理</span><span class="count">24</span></div>
+          </div>
+        </div>
+
+        <!-- Case list -->
+        <div class="right-panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+            <h2 style="font-size:18px;font-weight:600;">测试用例</h2>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-outline" onclick="openModal('importModal')"><i class="fas fa-file-import"></i> 批量导入</button>
+              <button class="btn btn-primary" onclick="openModal('caseModal')"><i class="fas fa-plus"></i> 新建用例</button>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <input type="text" placeholder="搜索用例标题..." style="width:200px">
+            <select><option>全部优先级</option><option>P0</option><option>P1</option><option>P2</option><option>P3</option></select>
+            <select><option>全部模块</option><option>用户模块</option><option>订单模块</option><option>商品模块</option><option>后台管理</option></select>
+            <select><option>全部标签</option><option>冒烟</option><option>回归</option><option>P0</option></select>
+          </div>
+
+          <div class="card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th><input type="checkbox" class="checkbox"></th><th>用例编号</th><th>标题</th><th>优先级</th><th>模块</th><th>标签</th><th>更新时间</th><th>操作</th></tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><input type="checkbox" class="checkbox"></td>
+                    <td style="font-family:monospace;color:var(--gray-500);">TC-PROJ-0001</td>
+                    <td><span class="table-link" onclick="openModal('caseDetailModal')">正常登录-账号密码正确</span></td>
+                    <td><span class="tag tag-p0">P0</span></td>
+                    <td>用户模块 / 登录</td>
+                    <td><span class="tag tag-p0" style="margin-right:4px">冒烟</span><span class="tag tag-p2">回归</span></td>
+                    <td style="color:var(--gray-400)">2026-06-15</td>
+                    <td><button class="btn btn-sm btn-ghost"><i class="fas fa-edit"></i></button><button class="btn btn-sm btn-ghost"><i class="fas fa-copy"></i></button><button class="btn btn-sm btn-ghost" style="color:var(--danger)"><i class="fas fa-trash"></i></button></td>
+                  </tr>
+                  <tr>
+                    <td><input type="checkbox" class="checkbox"></td>
+                    <td style="font-family:monospace;color:var(--gray-500);">TC-PROJ-0002</td>
+                    <td><span class="table-link">登录失败-密码错误3次锁定</span></td>
+                    <td><span class="tag tag-p1">P1</span></td>
+                    <td>用户模块 / 登录</td>
+                    <td><span class="tag tag-p2">回归</span></td>
+                    <td style="color:var(--gray-400)">2026-06-14</td>
+                    <td><button class="btn btn-sm btn-ghost"><i class="fas fa-edit"></i></button><button class="btn btn-sm btn-ghost"><i class="fas fa-copy"></i></button><button class="btn btn-sm btn-ghost" style="color:var(--danger)"><i class="fas fa-trash"></i></button></td>
+                  </tr>
+                  <tr>
+                    <td><input type="checkbox" class="checkbox"></td>
+                    <td style="font-family:monospace;color:var(--gray-500);">TC-PROJ-0003</td>
+                    <td><span class="table-link">注册-邮箱验证码发送</span></td>
+                    <td><span class="tag tag-p0">P0</span></td>
+                    <td>用户模块 / 注册</td>
+                    <td><span class="tag tag-p0" style="margin-right:4px">冒烟</span></td>
+                    <td style="color:var(--gray-400)">2026-06-14</td>
+                    <td><button class="btn btn-sm btn-ghost"><i class="fas fa-edit"></i></button><button class="btn btn-sm btn-ghost"><i class="fas fa-copy"></i></button><button class="btn btn-sm btn-ghost" style="color:var(--danger)"><i class="fas fa-trash"></i></button></td>
+                  </tr>
+                  <tr>
+                    <td><input type="checkbox" class="checkbox"></td>
+                    <td style="font-family:monospace;color:var(--gray-500);">TC-PROJ-0004</td>
+                    <td><span class="table-link">创建订单-选择商品下单</span></td>
+                    <td><span class="tag tag-p0">P0</span></td>
+                    <td>订单模块 / 创建订单</td>
+                    <td><span class="tag tag-p0">冒烟</span></td>
+                    <td style="color:var(--gray-400)">2026-06-13</td>
+                    <td><button class="btn btn-sm btn-ghost"><i class="fas fa-edit"></i></button><button class="btn btn-sm btn-ghost"><i class="fas fa-copy"></i></button><button class="btn btn-sm btn-ghost" style="color:var(--danger)"><i class="fas fa-trash"></i></button></td>
+                  </tr>
+                  <tr>
+                    <td><input type="checkbox" class="checkbox"></td>
+                    <td style="font-family:monospace;color:var(--gray-500);">TC-PROJ-0005</td>
+                    <td><span class="table-link">支付-微信支付成功回调</span></td>
+                    <td><span class="tag tag-p1">P1</span></td>
+                    <td>订单模块 / 支付流程</td>
+                    <td><span class="tag tag-p2">回归</span></td>
+                    <td style="color:var(--gray-400)">2026-06-13</td>
+                    <td><button class="btn btn-sm btn-ghost"><i class="fas fa-edit"></i></button><button class="btn btn-sm btn-ghost"><i class="fas fa-copy"></i></button><button class="btn btn-sm btn-ghost" style="color:var(--danger)"><i class="fas fa-trash"></i></button></td>
+                  </tr>
+                  <tr>
+                    <td><input type="checkbox" class="checkbox"></td>
+                    <td style="font-family:monospace;color:var(--gray-500);">TC-PROJ-0006</td>
+                    <td><span class="table-link">退款-申请退款后等待审核</span></td>
+                    <td><span class="tag tag-p2">P2</span></td>
+                    <td>订单模块 / 退款流程</td>
+                    <td></td>
+                    <td style="color:var(--gray-400)">2026-06-12</td>
+                    <td><button class="btn btn-sm btn-ghost"><i class="fas fa-edit"></i></button><button class="btn btn-sm btn-ghost"><i class="fas fa-copy"></i></button><button class="btn btn-sm btn-ghost" style="color:var(--danger)"><i class="fas fa-trash"></i></button></td>
+                  </tr>
+                  <tr>
+                    <td><input type="checkbox" class="checkbox"></td>
+                    <td style="font-family:monospace;color:var(--gray-500);">TC-PROJ-0007</td>
+                    <td><span class="table-link">商品列表-关键词搜索</span></td>
+                    <td><span class="tag tag-p1">P1</span></td>
+                    <td>商品模块 / 商品搜索</td>
+                    <td></td>
+                    <td style="color:var(--gray-400)">2026-06-12</td>
+                    <td><button class="btn btn-sm btn-ghost"><i class="fas fa-edit"></i></button><button class="btn btn-sm btn-ghost"><i class="fas fa-copy"></i></button><button class="btn btn-sm btn-ghost" style="color:var(--danger)"><i class="fas fa-trash"></i></button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="pagination" style="padding:12px 16px;">
+              <span class="pagination-info">共 128 条用例，第 1/19 页</span>
+              <div class="pagination-pages">
+                <button class="page-btn"><i class="fas fa-chevron-left"></i></button>
+                <button class="page-btn active">1</button>
+                <button class="page-btn">2</button>
+                <button class="page-btn">3</button>
+                <button class="page-btn">...</button>
+                <button class="page-btn">19</button>
+                <button class="page-btn"><i class="fas fa-chevron-right"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE: Iterations ===== -->
+    <div id="page-iterations" class="page">
+      <div class="content">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+          <h2 style="font-size:18px;font-weight:600;">迭代管理</h2>
+          <button class="btn btn-primary" onclick="openModal('iterModal')"><i class="fas fa-plus"></i> 新建迭代</button>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card accent-primary">
+            <div class="label">全部迭代</div>
+            <div class="value">8</div>
+            <div class="sub">累计创建</div>
+          </div>
+          <div class="stat-card accent-success">
+            <div class="label">进行中</div>
+            <div class="value">3</div>
+            <div class="sub">当前活跃</div>
+          </div>
+          <div class="stat-card accent-warning">
+            <div class="label">未开始</div>
+            <div class="value">2</div>
+            <div class="sub">待启动</div>
+          </div>
+          <div class="stat-card accent-danger">
+            <div class="label">已完成</div>
+            <div class="value">3</div>
+            <div class="sub">已归档</div>
+          </div>
+        </div>
+
+        <div class="tabs">
+          <div class="tab active">全部</div>
+          <div class="tab">进行中</div>
+          <div class="tab">未开始</div>
+          <div class="tab">已完成</div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;">
+          <!-- Iteration Card 1 -->
+          <div class="card" style="cursor:pointer" onclick="switchPage('execution')">
+            <div class="card-body">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+                <span class="tag tag-pass"><span class="status-dot green" style="margin-right:4px"></span>进行中</span>
+                <span style="font-size:12px;color:var(--gray-400)">v2.1.0</span>
+              </div>
+              <h3 style="font-size:15px;font-weight:600;margin-bottom:8px;">Sprint 12 — 订单优化</h3>
+              <p style="font-size:12px;color:var(--gray-500);margin-bottom:16px;">2026-06-01 ~ 2026-06-15</p>
+              <div style="margin-bottom:12px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+                  <span style="color:var(--gray-500)">执行进度</span>
+                  <span style="color:var(--gray-700);font-weight:500;">72%</span>
+                </div>
+                <div class="progress-bar"><div class="fill fill-green" style="width:72%"></div></div>
+              </div>
+              <div style="display:flex;gap:16px;font-size:12px;color:var(--gray-500);">
+                <span><i class="fas fa-list-check" style="margin-right:4px"></i>45 用例</span>
+                <span><i class="fas fa-bug" style="margin-right:4px"></i>7 Bug</span>
+                <span><i class="fas fa-users" style="margin-right:4px"></i>4 人</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Iteration Card 2 -->
+          <div class="card" style="cursor:pointer">
+            <div class="card-body">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+                <span class="tag tag-pass"><span class="status-dot green" style="margin-right:4px"></span>进行中</span>
+                <span style="font-size:12px;color:var(--gray-400)">v2.2.0</span>
+              </div>
+              <h3 style="font-size:15px;font-weight:600;margin-bottom:8px;">Sprint 13 — 支付重构</h3>
+              <p style="font-size:12px;color:var(--gray-500);margin-bottom:16px;">2026-06-10 ~ 2026-06-24</p>
+              <div style="margin-bottom:12px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+                  <span style="color:var(--gray-500)">执行进度</span>
+                  <span style="color:var(--gray-700);font-weight:500;">35%</span>
+                </div>
+                <div class="progress-bar"><div class="fill fill-blue" style="width:35%"></div></div>
+              </div>
+              <div style="display:flex;gap:16px;font-size:12px;color:var(--gray-500);">
+                <span><i class="fas fa-list-check" style="margin-right:4px"></i>52 用例</span>
+                <span><i class="fas fa-bug" style="margin-right:4px"></i>3 Bug</span>
+                <span><i class="fas fa-users" style="margin-right:4px"></i>5 人</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Iteration Card 3 -->
+          <div class="card" style="cursor:pointer">
+            <div class="card-body">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+                <span class="tag tag-skip"><span class="status-dot blue" style="margin-right:4px"></span>未开始</span>
+                <span style="font-size:12px;color:var(--gray-400)">v2.3.0</span>
+              </div>
+              <h3 style="font-size:15px;font-weight:600;margin-bottom:8px;">Sprint 14 — 商品推荐</h3>
+              <p style="font-size:12px;color:var(--gray-500);margin-bottom:16px;">2026-06-22 ~ 2026-07-05</p>
+              <div style="margin-bottom:12px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+                  <span style="color:var(--gray-500)">执行进度</span>
+                  <span style="color:var(--gray-700);font-weight:500;">0%</span>
+                </div>
+                <div class="progress-bar"><div class="fill" style="width:0%"></div></div>
+              </div>
+              <div style="display:flex;gap:16px;font-size:12px;color:var(--gray-500);">
+                <span><i class="fas fa-list-check" style="margin-right:4px"></i>38 用例</span>
+                <span><i class="fas fa-bug" style="margin-right:4px"></i>0 Bug</span>
+                <span><i class="fas fa-users" style="margin-right:4px"></i>3 人</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Iteration Card 4 - Completed -->
+          <div class="card" style="cursor:pointer">
+            <div class="card-body" style="opacity:.7">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+                <span class="tag tag-pending"><span class="status-dot gray" style="margin-right:4px"></span>已完成</span>
+                <span style="font-size:12px;color:var(--gray-400)">v2.0.0</span>
+              </div>
+              <h3 style="font-size:15px;font-weight:600;margin-bottom:8px;">Sprint 11 — 用户体系</h3>
+              <p style="font-size:12px;color:var(--gray-500);margin-bottom:16px;">2026-05-18 ~ 2026-05-31</p>
+              <div style="margin-bottom:12px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+                  <span style="color:var(--gray-500)">执行进度</span>
+                  <span style="color:var(--gray-700);font-weight:500;">100%</span>
+                </div>
+                <div class="progress-bar"><div class="fill fill-green" style="width:100%"></div></div>
+              </div>
+              <div style="display:flex;gap:16px;font-size:12px;color:var(--gray-500);">
+                <span><i class="fas fa-list-check" style="margin-right:4px"></i>40 用例</span>
+                <span><i class="fas fa-bug" style="margin-right:4px"></i>12 Bug</span>
+                <span><i class="fas fa-users" style="margin-right:4px"></i>4 人</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Iteration Card 5 -->
+          <div class="card" style="cursor:pointer">
+            <div class="card-body" style="opacity:.7">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+                <span class="tag tag-pending"><span class="status-dot gray" style="margin-right:4px"></span>已完成</span>
+                <span style="font-size:12px;color:var(--gray-400)">v1.9.0</span>
+              </div>
+              <h3 style="font-size:15px;font-weight:600;margin-bottom:8px;">Sprint 10 — 搜索优化</h3>
+              <p style="font-size:12px;color:var(--gray-500);margin-bottom:16px;">2026-05-04 ~ 2026-05-17</p>
+              <div style="margin-bottom:12px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+                  <span style="color:var(--gray-500)">执行进度</span>
+                  <span style="color:var(--gray-700);font-weight:500;">100%</span>
+                </div>
+                <div class="progress-bar"><div class="fill fill-green" style="width:100%"></div></div>
+              </div>
+              <div style="display:flex;gap:16px;font-size:12px;color:var(--gray-500);">
+                <span><i class="fas fa-list-check" style="margin-right:4px"></i>32 用例</span>
+                <span><i class="fas fa-bug" style="margin-right:4px"></i>5 Bug</span>
+                <span><i class="fas fa-users" style="margin-right:4px"></i>3 人</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE: Execution ===== -->
+    <div id="page-execution" class="page">
+      <div class="content">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+          <div>
+            <h2 style="font-size:18px;font-weight:600;">Sprint 12 — 订单优化</h2>
+            <p style="font-size:13px;color:var(--gray-500);margin-top:4px;">2026-06-01 ~ 2026-06-15 · 进行中</p>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <select class="form-input" style="width:140px;padding:7px 12px;font-size:13px;"><option>全部执行人</option><option>待我执行</option><option>张三</option><option>李四</option><option>王五</option></select>
+            <select class="form-input" style="width:120px;padding:7px 12px;font-size:13px;"><option>全部状态</option><option>未执行</option><option>通过</option><option>失败</option><option>阻塞</option><option>跳过</option></select>
+          </div>
+        </div>
+
+        <!-- Progress overview -->
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:24px;">
+          <div style="background:var(--gray-100);border-radius:8px;padding:14px 16px;text-align:center;">
+            <div style="font-size:20px;font-weight:600;color:var(--gray-700);">45</div>
+            <div style="font-size:12px;color:var(--gray-500);">总用例</div>
+          </div>
+          <div style="background:var(--success-light);border-radius:8px;padding:14px 16px;text-align:center;">
+            <div style="font-size:20px;font-weight:600;color:var(--success);">24</div>
+            <div style="font-size:12px;color:var(--gray-500);">通过</div>
+          </div>
+          <div style="background:var(--danger-light);border-radius:8px;padding:14px 16px;text-align:center;">
+            <div style="font-size:20px;font-weight:600;color:var(--danger);">5</div>
+            <div style="font-size:12px;color:var(--gray-500);">失败</div>
+          </div>
+          <div style="background:var(--warning-light);border-radius:8px;padding:14px 16px;text-align:center;">
+            <div style="font-size:20px;font-weight:600;color:var(--warning);">3</div>
+            <div style="font-size:12px;color:var(--gray-500);">阻塞</div>
+          </div>
+          <div style="background:var(--info-light);border-radius:8px;padding:14px 16px;text-align:center;">
+            <div style="font-size:20px;font-weight:600;color:var(--info);">13</div>
+            <div style="font-size:12px;color:var(--gray-500);">未执行</div>
+          </div>
+        </div>
+
+        <!-- Execution list -->
+        <div class="card">
+          <div class="card-header">
+            <h3>用例执行列表</h3>
+            <span style="font-size:12px;color:var(--gray-400);">通过率 75%（24/32）</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>编号</th><th>用例标题</th><th>优先级</th><th>执行人</th><th>执行状态</th><th>备注</th><th>操作</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td style="font-family:monospace;color:var(--gray-500);font-size:12px;">TC-PROJ-0001</td>
+                  <td style="font-weight:500;">正常登录-账号密码正确</td>
+                  <td><span class="tag tag-p0">P0</span></td>
+                  <td>张三</td>
+                  <td><span class="tag tag-pass"><i class="fas fa-check" style="margin-right:4px"></i>通过</span></td>
+                  <td style="color:var(--gray-400)">—</td>
+                  <td><button class="btn btn-sm btn-ghost">重新执行</button></td>
+                </tr>
+                <tr>
+                  <td style="font-family:monospace;color:var(--gray-500);font-size:12px;">TC-PROJ-0002</td>
+                  <td style="font-weight:500;">登录失败-密码错误3次锁定</td>
+                  <td><span class="tag tag-p1">P1</span></td>
+                  <td>李四</td>
+                  <td><span class="tag tag-fail"><i class="fas fa-xmark" style="margin-right:4px"></i>失败</span></td>
+                  <td style="color:var(--danger);font-size:12px;">密码锁定提示未弹出</td>
+                  <td>
+                    <button class="btn btn-sm btn-danger" onclick="openModal('bugModal')"><i class="fas fa-bug"></i> 创建Bug</button>
+                    <button class="btn btn-sm btn-ghost">重新执行</button>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="font-family:monospace;color:var(--gray-500);font-size:12px;">TC-PROJ-0003</td>
+                  <td style="font-weight:500;">注册-邮箱验证码发送</td>
+                  <td><span class="tag tag-p0">P0</span></td>
+                  <td>张三</td>
+                  <td><span class="tag tag-block"><i class="fas fa-pause" style="margin-right:4px"></i>阻塞</span></td>
+                  <td style="color:var(--warning);font-size:12px;">邮件服务未就绪</td>
+                  <td><button class="btn btn-sm btn-ghost">重新执行</button></td>
+                </tr>
+                <tr>
+                  <td style="font-family:monospace;color:var(--gray-500);font-size:12px;">TC-PROJ-0004</td>
+                  <td style="font-weight:500;">创建订单-选择商品下单</td>
+                  <td><span class="tag tag-p0">P0</span></td>
+                  <td>王五</td>
+                  <td><span class="tag tag-pass"><i class="fas fa-check" style="margin-right:4px"></i>通过</span></td>
+                  <td style="color:var(--gray-400)">—</td>
+                  <td><button class="btn btn-sm btn-ghost">重新执行</button></td>
+                </tr>
+                <tr>
+                  <td style="font-family:monospace;color:var(--gray-500);font-size:12px;">TC-PROJ-0005</td>
+                  <td style="font-weight:500;">支付-微信支付成功回调</td>
+                  <td><span class="tag tag-p1">P1</span></td>
+                  <td>—</td>
+                  <td><span class="tag tag-pending"><i class="fas fa-circle" style="margin-right:4px;font-size:8px"></i>未执行</span></td>
+                  <td style="color:var(--gray-400)">—</td>
+                  <td>
+                    <button class="btn btn-sm btn-success" onclick="markResult(this, 'pass')"><i class="fas fa-check"></i></button>
+                    <button class="btn btn-sm btn-danger" onclick="markResult(this, 'fail')"><i class="fas fa-xmark"></i></button>
+                    <button class="btn btn-sm btn-ghost" style="color:var(--warning)" onclick="markResult(this, 'block')"><i class="fas fa-pause"></i></button>
+                    <button class="btn btn-sm btn-ghost" style="color:var(--info)" onclick="markResult(this, 'skip')"><i class="fas fa-forward"></i></button>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="font-family:monospace;color:var(--gray-500);font-size:12px;">TC-PROJ-0006</td>
+                  <td style="font-weight:500;">退款-申请退款后等待审核</td>
+                  <td><span class="tag tag-p2">P2</span></td>
+                  <td>—</td>
+                  <td><span class="tag tag-pending"><i class="fas fa-circle" style="margin-right:4px;font-size:8px"></i>未执行</span></td>
+                  <td style="color:var(--gray-400)">—</td>
+                  <td>
+                    <button class="btn btn-sm btn-success" onclick="markResult(this, 'pass')"><i class="fas fa-check"></i></button>
+                    <button class="btn btn-sm btn-danger" onclick="markResult(this, 'fail')"><i class="fas fa-xmark"></i></button>
+                    <button class="btn btn-sm btn-ghost" style="color:var(--warning)" onclick="markResult(this, 'block')"><i class="fas fa-pause"></i></button>
+                    <button class="btn btn-sm btn-ghost" style="color:var(--info)" onclick="markResult(this, 'skip')"><i class="fas fa-forward"></i></button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE: Bugs ===== -->
+    <div id="page-bugs" class="page">
+      <div class="content">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+          <h2 style="font-size:18px;font-weight:600;">缺陷管理</h2>
+          <button class="btn btn-primary" onclick="openModal('bugModal')"><i class="fas fa-plus"></i> 新建 Bug</button>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card accent-primary">
+            <div class="label">Bug 总数</div>
+            <div class="value">27</div>
+            <div class="sub">本迭代累计</div>
+          </div>
+          <div class="stat-card accent-danger">
+            <div class="label">待处理</div>
+            <div class="value">8</div>
+            <div class="sub">新建 + 确认 + 修复中</div>
+          </div>
+          <div class="stat-card accent-warning">
+            <div class="label">待验证</div>
+            <div class="value">5</div>
+            <div class="sub">已修复，待验证</div>
+          </div>
+          <div class="stat-card accent-success">
+            <div class="label">已关闭</div>
+            <div class="value">14</div>
+            <div class="sub">验证通过并关闭</div>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <input type="text" placeholder="搜索 Bug 标题..." style="width:200px">
+          <select><option>全部状态</option><option>新建</option><option>确认</option><option>修复中</option><option>已修复</option><option>验证通过</option><option>关闭</option></select>
+          <select><option>全部严重程度</option><option>致命</option><option>严重</option><option>一般</option><option>提示</option></select>
+          <select><option>全部指派人</option><option>张三</option><option>李四</option><option>王五</option><option>赵六</option></select>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>编号</th><th>标题</th><th>严重程度</th><th>优先级</th><th>状态</th><th>指派人</th><th>关联用例</th><th>更新时间</th></tr>
+              </thead>
+              <tbody>
+                <tr style="cursor:pointer" onclick="openModal('bugDetailModal')">
+                  <td style="font-family:monospace;color:var(--gray-500);font-size:12px;">BUG-0001</td>
+                  <td><span class="table-link">密码错误3次后无锁定提示</span></td>
+                  <td><span class="tag tag-severe"><i class="fas fa-arrow-up" style="margin-right:3px"></i>严重</span></td>
+                  <td><span class="tag tag-p0">高</span></td>
+                  <td><span class="tag tag-status-fixing">修复中</span></td>
+                  <td>李四</td>
+                  <td><span class="table-link">TC-PROJ-0002</span></td>
+                  <td style="color:var(--gray-400)">2 小时前</td>
+                </tr>
+                <tr style="cursor:pointer">
+                  <td style="font-family:monospace;color:var(--gray-500);font-size:12px;">BUG-0002</td>
+                  <td><span class="table-link">支付成功后订单状态未更新</span></td>
+                  <td><span class="tag tag-fatal"><i class="fas fa-skull" style="margin-right:3px"></i>致命</span></td>
+                  <td><span class="tag tag-p0">高</span></td>
+                  <td><span class="tag tag-status-confirmed">确认</span></td>
+                  <td>赵六</td>
+                  <td><span class="table-link">TC-PROJ-0005</span></td>
+                  <td style="color:var(--gray-400)">5 小时前</td>
+                </tr>
+                <tr style="cursor:pointer">
+                  <td style="font-family:monospace;color:var(--gray-500);font-size:12px;">BUG-0003</td>
+                  <td><span class="table-link">商品列表图片加载缓慢</span></td>
+                  <td><span class="tag tag-normal"><i class="fas fa-minus" style="margin-right:3px"></i>一般</span></td>
+                  <td><span class="tag tag-p2">低</span></td>
+                  <td><span class="tag tag-status-new">新建</span></td>
+                  <td>—</td>
+                  <td>—</td>
+                  <td style="color:var(--gray-400)">昨天</td>
+                </tr>
+                <tr style="cursor:pointer">
+                  <td style="font-family:monospace;color:var(--gray-500);font-size:12px;">BUG-0004</td>
+                  <td><span class="table-link">退款页面金额显示错误</span></td>
+                  <td><span class="tag tag-severe"><i class="fas fa-arrow-up" style="margin-right:3px"></i>严重</span></td>
+                  <td><span class="tag tag-p0">高</span></td>
+                  <td><span class="tag tag-status-fixed">已修复</span></td>
+                  <td>王五</td>
+                  <td><span class="table-link">TC-PROJ-0006</span></td>
+                  <td style="color:var(--gray-400)">2 天前</td>
+                </tr>
+                <tr style="cursor:pointer">
+                  <td style="font-family:monospace;color:var(--gray-500);font-size:12px;">BUG-0005</td>
+                  <td><span class="table-link">注册页验证码按钮可重复点击</span></td>
+                  <td><span class="tag tag-tip"><i class="fas fa-info" style="margin-right:3px"></i>提示</span></td>
+                  <td><span class="tag tag-p2">低</span></td>
+                  <td><span class="tag tag-status-verified">验证通过</span></td>
+                  <td>李四</td>
+                  <td><span class="table-link">TC-PROJ-0003</span></td>
+                  <td style="color:var(--gray-400)">3 天前</td>
+                </tr>
+                <tr style="cursor:pointer">
+                  <td style="font-family:monospace;color:var(--gray-500);font-size:12px;">BUG-0006</td>
+                  <td><span class="table-link">订单列表分页跳转异常</span></td>
+                  <td><span class="tag tag-normal"><i class="fas fa-minus" style="margin-right:3px"></i>一般</span></td>
+                  <td><span class="tag tag-p1">中</span></td>
+                  <td><span class="tag tag-status-closed">关闭</span></td>
+                  <td>赵六</td>
+                  <td><span class="table-link">TC-PROJ-0004</span></td>
+                  <td style="color:var(--gray-400)">5 天前</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pagination" style="padding:12px 16px;">
+            <span class="pagination-info">共 27 条 Bug，第 1/5 页</span>
+            <div class="pagination-pages">
+              <button class="page-btn"><i class="fas fa-chevron-left"></i></button>
+              <button class="page-btn active">1</button>
+              <button class="page-btn">2</button>
+              <button class="page-btn">3</button>
+              <button class="page-btn">...</button>
+              <button class="page-btn">5</button>
+              <button class="page-btn"><i class="fas fa-chevron-right"></i></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE: Reports ===== -->
+    <div id="page-reports" class="page">
+      <div class="content">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+          <h2 style="font-size:18px;font-weight:600;">测试报告</h2>
+          <button class="btn btn-primary" onclick="showToast('报告生成成功')"><i class="fas fa-file-export"></i> 生成报告</button>
+        </div>
+
+        <div class="filter-bar" style="margin-bottom:24px;">
+          <select class="form-input" style="width:220px;padding:8px 12px;">
+            <option>Sprint 12 — 订单优化</option>
+            <option>Sprint 11 — 用户体系</option>
+            <option>Sprint 10 — 搜索优化</option>
+          </select>
+          <select class="form-input" style="width:160px;padding:8px 12px;">
+            <option>最新报告</option>
+            <option>2026-06-15 14:30</option>
+            <option>2026-06-14 10:00</option>
+          </select>
+          <button class="btn btn-outline"><i class="fas fa-download"></i> 导出 PDF</button>
+        </div>
+
+        <!-- Report Content -->
+        <div style="background:#fff;border:1px solid var(--gray-200);border-radius:var(--radius-lg);padding:32px;">
+          <div style="text-align:center;margin-bottom:32px;padding-bottom:24px;border-bottom:2px solid var(--gray-100);">
+            <h2 style="font-size:20px;font-weight:600;margin-bottom:8px;">迭代测试报告</h2>
+            <p style="font-size:16px;color:var(--primary);font-weight:500;">Sprint 12 — 订单优化</p>
+            <p style="font-size:13px;color:var(--gray-500);margin-top:8px;">2026-06-01 ~ 2026-06-15 · 测试人员：张三、李四、王五、赵六</p>
+          </div>
+
+          <div class="report-section">
+            <h3><i class="fas fa-list-check" style="margin-right:8px;color:var(--primary)"></i>用例执行统计</h3>
+            <div class="report-grid">
+              <div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px;">
+                  <div style="background:var(--gray-50);border-radius:8px;padding:14px;text-align:center;">
+                    <div style="font-size:24px;font-weight:600;color:var(--gray-800);">45</div>
+                    <div style="font-size:12px;color:var(--gray-500);">总用例数</div>
+                  </div>
+                  <div style="background:var(--gray-50);border-radius:8px;padding:14px;text-align:center;">
+                    <div style="font-size:24px;font-weight:600;color:var(--gray-800);">32</div>
+                    <div style="font-size:12px;color:var(--gray-500);">已执行</div>
+                  </div>
+                </div>
+                <div class="bar-chart">
+                  <div class="bar-row"><div class="bar-label">通过</div><div class="bar-track"><div class="bar-fill" style="width:75%;background:var(--success)">24</div></div></div>
+                  <div class="bar-row"><div class="bar-label">失败</div><div class="bar-track"><div class="bar-fill" style="width:15.6%;background:var(--danger)">5</div></div></div>
+                  <div class="bar-row"><div class="bar-label">阻塞</div><div class="bar-track"><div class="bar-fill" style="width:9.4%;background:var(--warning)">3</div></div></div>
+                  <div class="bar-row"><div class="bar-label">未执行</div><div class="bar-track"><div class="bar-fill" style="width:28.9%;background:var(--gray-300);color:var(--gray-700)">13</div></div></div>
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;">
+                <div class="donut-chart" style="background:conic-gradient(var(--success) 0% 53.3%, var(--danger) 53.3% 64.4%, var(--warning) 64.4% 71.1%, var(--gray-300) 71.1% 100%);">
+                  <div class="center" style="width:80px;height:80px;background:#fff;border-radius:50%;">
+                    <div class="pct">75%</div>
+                    <div class="lbl">通过率</div>
+                  </div>
+                </div>
+                <div style="display:flex;gap:16px;margin-top:16px;font-size:12px;">
+                  <span style="display:flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:2px;background:var(--success)"></span>通过</span>
+                  <span style="display:flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:2px;background:var(--danger)"></span>失败</span>
+                  <span style="display:flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:2px;background:var(--warning)"></span>阻塞</span>
+                  <span style="display:flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:2px;background:var(--gray-300)"></span>未执行</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="report-section">
+            <h3><i class="fas fa-bug" style="margin-right:8px;color:var(--danger)"></i>缺陷统计</h3>
+            <div class="report-grid">
+              <div>
+                <div style="display:flex;gap:12px;margin-bottom:20px;">
+                  <div style="background:var(--gray-50);border-radius:8px;padding:14px;text-align:center;flex:1;">
+                    <div style="font-size:24px;font-weight:600;color:var(--gray-800);">27</div>
+                    <div style="font-size:12px;color:var(--gray-500);">Bug 总数</div>
+                  </div>
+                  <div style="background:var(--danger-light);border-radius:8px;padding:14px;text-align:center;flex:1;">
+                    <div style="font-size:24px;font-weight:600;color:var(--danger);">8</div>
+                    <div style="font-size:12px;color:var(--gray-500);">未关闭</div>
+                  </div>
+                </div>
+                <div class="bar-chart">
+                  <div class="bar-row"><div class="bar-label">致命</div><div class="bar-track"><div class="bar-fill" style="width:14.8%;background:#7C2D12">4</div></div></div>
+                  <div class="bar-row"><div class="bar-label">严重</div><div class="bar-track"><div class="bar-fill" style="width:29.6%;background:var(--danger)">8</div></div></div>
+                  <div class="bar-row"><div class="bar-label">一般</div><div class="bar-track"><div class="bar-fill" style="width:14.8%;background:var(--warning)">4</div></div></div>
+                  <div class="bar-row"><div class="bar-label">提示</div><div class="bar-track"><div class="bar-fill" style="width:40.7%;background:var(--info)">11</div></div></div>
+                </div>
+              </div>
+              <div>
+                <div class="bar-chart" style="margin-top:8px;">
+                  <h4 style="font-size:13px;font-weight:500;margin-bottom:12px;color:var(--gray-600);">Bug 状态分布</h4>
+                  <div class="bar-row"><div class="bar-label">新建</div><div class="bar-track"><div class="bar-fill" style="width:14.8%;background:var(--info)">4</div></div></div>
+                  <div class="bar-row"><div class="bar-label">确认</div><div class="bar-track"><div class="bar-fill" style="width:11.1%;background:#4338CA">3</div></div></div>
+                  <div class="bar-row"><div class="bar-label">修复中</div><div class="bar-track"><div class="bar-fill" style="width:7.4%;background:var(--warning)">2</div></div></div>
+                  <div class="bar-row"><div class="bar-label">已修复</div><div class="bar-track"><div class="bar-fill" style="width:18.5%;background:var(--success)">5</div></div></div>
+                  <div class="bar-row"><div class="bar-label">验证通过</div><div class="bar-track"><div class="bar-fill" style="width:7.4%;background:#047857">2</div></div></div>
+                  <div class="bar-row"><div class="bar-label">关闭</div><div class="bar-track"><div class="bar-fill" style="width:40.7%;background:var(--gray-400)">11</div></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="report-section">
+            <h3><i class="fas fa-pen" style="margin-right:8px;color:var(--warning)"></i>测试结论与建议</h3>
+            <div style="background:var(--gray-50);border-radius:8px;padding:16px;">
+              <p style="font-size:13px;color:var(--gray-700);line-height:1.8;">
+                本次迭代测试通过率为 <strong>75%</strong>，仍有 <strong>13 条用例未执行</strong>，主要原因为邮件服务尚未就绪（阻塞 3 条）及部分支付回调测试需对接测试环境（未执行 10 条）。<br><br>
+                <strong>建议</strong>：① 邮件服务就绪后优先执行阻塞用例；② 支付回调测试对接完成后执行剩余用例；③ 当前 8 个未关闭 Bug 中含 4 个致命/严重缺陷，建议修复后再进入发布评估。
+              </p>
+              <div style="margin-top:12px;display:flex;gap:8px;">
+                <button class="btn btn-sm btn-ghost"><i class="fas fa-edit"></i> 编辑结论</button>
+              </div>
+            </div>
+          </div>
+
+          <div style="text-align:center;padding-top:16px;border-top:1px solid var(--gray-200);color:var(--gray-400);font-size:12px;">
+            报告生成时间：2026-06-15 14:30:22 · TestFlow 测试管理平台
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== MODAL: New Test Case ===== -->
+<div class="modal-overlay" id="caseModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>新建测试用例</h3>
+      <button class="close-btn" onclick="closeModal('caseModal')"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label>所属目录 <span class="req">*</span></label>
+          <select class="form-input"><option>用户模块 / 登录</option><option>用户模块 / 注册</option><option>订单模块 / 创建订单</option><option>订单模块 / 支付流程</option></select>
+        </div>
+        <div class="form-group">
+          <label>优先级 <span class="req">*</span></label>
+          <select class="form-input"><option>P0 — 最高</option><option>P1 — 高</option><option>P2 — 中</option><option>P3 — 低</option></select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>用例标题 <span class="req">*</span></label>
+        <input type="text" class="form-input" placeholder="输入测试用例标题">
+      </div>
+      <div class="form-group">
+        <label>前置条件</label>
+        <textarea class="form-input" rows="2" placeholder="描述执行此用例的前提条件"></textarea>
+      </div>
+      <div class="form-group">
+        <label>测试步骤 <span class="req">*</span></label>
+        <div class="step-editor">
+          <div class="step-row"><span class="step-num">1</span><input type="text" placeholder="输入步骤描述"><span class="remove-step"><i class="fas fa-times"></i></span></div>
+          <div class="step-row"><span class="step-num">2</span><input type="text" placeholder="输入步骤描述"><span class="remove-step"><i class="fas fa-times"></i></span></div>
+          <div class="step-row"><span class="step-num">3</span><input type="text" placeholder="输入步骤描述"><span class="remove-step"><i class="fas fa-times"></i></span></div>
+        </div>
+        <button class="btn btn-sm btn-ghost" style="margin-top:8px;"><i class="fas fa-plus"></i> 添加步骤</button>
+      </div>
+      <div class="form-group">
+        <label>预期结果 <span class="req">*</span></label>
+        <textarea class="form-input" rows="2" placeholder="描述预期输出或行为"></textarea>
+      </div>
+      <div class="form-group">
+        <label>标签</label>
+        <input type="text" class="form-input" placeholder="输入标签，逗号分隔（如：冒烟,回归）">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('caseModal')">取消</button>
+      <button class="btn btn-primary" onclick="closeModal('caseModal');showToast('用例创建成功')">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL: Import ===== -->
+<div class="modal-overlay" id="importModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>批量导入用例</h3>
+      <button class="close-btn" onclick="closeModal('importModal')"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div style="border:2px dashed var(--gray-300);border-radius:12px;padding:40px;text-align:center;background:var(--gray-50);margin-bottom:20px;">
+        <i class="fas fa-cloud-upload-alt" style="font-size:32px;color:var(--gray-400);margin-bottom:12px;display:block;"></i>
+        <p style="font-size:14px;color:var(--gray-600);margin-bottom:8px;">拖拽文件到此处，或点击选择文件</p>
+        <p style="font-size:12px;color:var(--gray-400);">支持 .xlsx、.csv 格式，单次最多 500 条</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
+        <i class="fas fa-info-circle" style="color:var(--info)"></i>
+        <span style="font-size:13px;color:var(--gray-600);">请先下载导入模板，按格式填写后上传</span>
+      </div>
+      <button class="btn btn-outline"><i class="fas fa-download"></i> 下载导入模板</button>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('importModal')">取消</button>
+      <button class="btn btn-primary" onclick="closeModal('importModal');showToast('导入任务已提交，请稍后查看结果')">开始导入</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL: New Bug ===== -->
+<div class="modal-overlay" id="bugModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>新建 Bug</h3>
+      <button class="close-btn" onclick="closeModal('bugModal')"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label>严重程度 <span class="req">*</span></label>
+          <select class="form-input"><option>致命</option><option>严重</option><option selected>一般</option><option>提示</option></select>
+        </div>
+        <div class="form-group">
+          <label>优先级 <span class="req">*</span></label>
+          <select class="form-input"><option>高</option><option selected>中</option><option>低</option></select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Bug 标题 <span class="req">*</span></label>
+        <input type="text" class="form-input" placeholder="简洁描述 Bug 现象" value="密码错误3次后无锁定提示">
+      </div>
+      <div class="form-group">
+        <label>详细描述 <span class="req">*</span></label>
+        <textarea class="form-input" rows="4" placeholder="描述复现步骤、实际结果和预期结果">1. 连续输入3次错误密码\n2. 账号应被锁定15分钟\n3. 实际：无任何提示，仍可继续尝试登录</textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>指派人</label>
+          <select class="form-input"><option>未指派</option><option>李四</option><option>王五</option><option>赵六</option></select>
+        </div>
+        <div class="form-group">
+          <label>关联用例</label>
+          <input type="text" class="form-input" value="TC-PROJ-0002" readonly style="background:var(--gray-50)">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>附件</label>
+        <div style="border:1px dashed var(--gray-300);border-radius:8px;padding:20px;text-align:center;background:var(--gray-50);cursor:pointer;">
+          <i class="fas fa-paperclip" style="color:var(--gray-400);margin-right:6px;"></i>
+          <span style="font-size:13px;color:var(--gray-500);">点击上传截图或日志文件</span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('bugModal')">取消</button>
+      <button class="btn btn-primary" onclick="closeModal('bugModal');showToast('Bug 创建成功')">提交</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL: Bug Detail ===== -->
+<div class="modal-overlay" id="bugDetailModal">
+  <div class="modal" style="width:680px;">
+    <div class="modal-header">
+      <h3><span style="font-family:monospace;color:var(--gray-500);font-size:13px;margin-right:8px;">BUG-0001</span>密码错误3次后无锁定提示</h3>
+      <button class="close-btn" onclick="closeModal('bugDetailModal')"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;gap:16px;margin-bottom:20px;">
+        <div style="flex:1;">
+          <div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
+            <span class="tag tag-severe"><i class="fas fa-arrow-up" style="margin-right:3px"></i>严重</span>
+            <span class="tag tag-p0">高优先级</span>
+            <span class="tag tag-status-fixing">修复中</span>
+          </div>
+          <div style="display:grid;grid-template-columns:80px 1fr;gap:8px 16px;font-size:13px;">
+            <span style="color:var(--gray-500)">指派人：</span><span>李四</span>
+            <span style="color:var(--gray-500)">创建人：</span><span>张三</span>
+            <span style="color:var(--gray-500)">关联用例：</span><span class="table-link">TC-PROJ-0002</span>
+            <span style="color:var(--gray-500)">创建时间：</span><span>2026-06-15 10:30</span>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <button class="btn btn-sm btn-primary"><i class="fas fa-arrow-right"></i> 确认</button>
+          <button class="btn btn-sm btn-outline"><i class="fas fa-edit"></i> 编辑</button>
+        </div>
+      </div>
+
+      <div style="margin-bottom:20px;">
+        <h4 style="font-size:13px;font-weight:500;margin-bottom:8px;color:var(--gray-700);">详细描述</h4>
+        <div style="background:var(--gray-50);border-radius:8px;padding:14px;font-size:13px;line-height:1.8;color:var(--gray-700);">
+          1. 连续输入3次错误密码<br>
+          2. 账号应被锁定15分钟<br>
+          3. 实际：无任何提示，仍可继续尝试登录<br><br>
+          <strong>预期：</strong>输入3次错误密码后，账号应被锁定，页面显示锁定提示和倒计时。
+        </div>
+      </div>
+
+      <div style="margin-bottom:20px;">
+        <h4 style="font-size:13px;font-weight:500;margin-bottom:8px;color:var(--gray-700);">状态变更历史</h4>
+        <div class="timeline">
+          <div class="timeline-item">
+            <div class="time">2026-06-15 14:20 · 李四</div>
+            <div class="desc">状态变更为 <span class="tag tag-status-fixing" style="font-size:11px">修复中</span></div>
+          </div>
+          <div class="timeline-item">
+            <div class="time">2026-06-15 11:00 · 张三</div>
+            <div class="desc">状态变更为 <span class="tag tag-status-confirmed" style="font-size:11px">确认</span></div>
+          </div>
+          <div class="timeline-item">
+            <div class="time">2026-06-15 10:30 · 张三</div>
+            <div class="desc">创建 Bug，状态为 <span class="tag tag-status-new" style="font-size:11px">新建</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h4 style="font-size:13px;font-weight:500;margin-bottom:8px;color:var(--gray-700);">评论</h4>
+        <div style="display:flex;gap:10px;margin-bottom:12px;">
+          <div class="avatar" style="width:28px;height:28px;font-size:11px;background:var(--warning)">李</div>
+          <div>
+            <div style="font-size:12px;color:var(--gray-500);margin-bottom:2px;">李四 · 2 小时前</div>
+            <div style="font-size:13px;color:var(--gray-700);">已定位原因，是锁定判断逻辑写反了，正在修复。</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <input type="text" class="form-input" placeholder="输入评论..." style="flex:1">
+          <button class="btn btn-sm btn-primary">发送</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL: Case Detail ===== -->
+<div class="modal-overlay" id="caseDetailModal">
+  <div class="modal" style="width:680px;">
+    <div class="modal-header">
+      <h3><span style="font-family:monospace;color:var(--gray-500);font-size:13px;margin-right:8px;">TC-PROJ-0001</span>正常登录-账号密码正确</h3>
+      <button class="close-btn" onclick="closeModal('caseDetailModal')"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;gap:8px;margin-bottom:16px;">
+        <span class="tag tag-p0">P0</span>
+        <span class="tag tag-p0">冒烟</span>
+        <span class="tag tag-p2">回归</span>
+      </div>
+      <div style="display:grid;grid-template-columns:80px 1fr;gap:8px 16px;font-size:13px;margin-bottom:20px;">
+        <span style="color:var(--gray-500)">所属模块：</span><span>用户模块 / 登录</span>
+        <span style="color:var(--gray-500)">创建人：</span><span>张三</span>
+        <span style="color:var(--gray-500)">更新时间：</span><span>2026-06-15</span>
+      </div>
+
+      <div style="margin-bottom:16px;">
+        <h4 style="font-size:13px;font-weight:500;margin-bottom:8px;color:var(--gray-700);">前置条件</h4>
+        <div style="background:var(--gray-50);border-radius:8px;padding:12px;font-size:13px;color:var(--gray-700);">已注册测试账号 test@example.com</div>
+      </div>
+
+      <div style="margin-bottom:16px;">
+        <h4 style="font-size:13px;font-weight:500;margin-bottom:8px;color:var(--gray-700);">测试步骤</h4>
+        <div style="background:var(--gray-50);border-radius:8px;padding:12px;">
+          <div style="display:flex;gap:10px;align-items:center;padding:6px 0;font-size:13px;color:var(--gray-700);">
+            <span class="step-num" style="width:22px;height:22px;font-size:11px;">1</span>打开登录页面
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;padding:6px 0;font-size:13px;color:var(--gray-700);">
+            <span class="step-num" style="width:22px;height:22px;font-size:11px;">2</span>输入正确的账号和密码
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;padding:6px 0;font-size:13px;color:var(--gray-700);">
+            <span class="step-num" style="width:22px;height:22px;font-size:11px;">3</span>点击登录按钮
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h4 style="font-size:13px;font-weight:500;margin-bottom:8px;color:var(--gray-700);">预期结果</h4>
+        <div style="background:var(--success-light);border-radius:8px;padding:12px;font-size:13px;color:var(--gray-700);border-left:3px solid var(--success);">登录成功，跳转至首页，显示用户头像和名称</div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('caseDetailModal')">关闭</button>
+      <button class="btn btn-primary"><i class="fas fa-edit"></i> 编辑</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL: New Iteration ===== -->
+<div class="modal-overlay" id="iterModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>新建迭代</h3>
+      <button class="close-btn" onclick="closeModal('iterModal')"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>迭代名称 <span class="req">*</span></label>
+        <input type="text" class="form-input" placeholder="如：Sprint 15 — 消息推送">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>开始日期 <span class="req">*</span></label>
+          <input type="date" class="form-input">
+        </div>
+        <div class="form-group">
+          <label>结束日期 <span class="req">*</span></label>
+          <input type="date" class="form-input">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>版本号</label>
+        <input type="text" class="form-input" placeholder="如：v2.4.0">
+      </div>
+      <div class="form-group">
+        <label>描述</label>
+        <textarea class="form-input" rows="3" placeholder="描述本迭代的测试目标和范围"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('iterModal')">取消</button>
+      <button class="btn btn-primary" onclick="closeModal('iterModal');showToast('迭代创建成功')">创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"><i class="fas fa-check-circle"></i><span id="toastMsg"></span></div>
+
+<script>
+function switchPage(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  event.currentTarget.classList.add('active');
+
+  const names = {testcases:'测试用例',iterations:'迭代管理',execution:'用例执行',bugs:'缺陷管理',reports:'测试报告'};
+  document.querySelector('.topbar-breadcrumb .current').textContent = names[page] || page;
+}
+
+function openModal(id) {
+  document.getElementById(id).classList.add('show');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('show');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function markResult(btn, type) {
+  const row = btn.closest('tr');
+  const statusCell = row.querySelectorAll('td')[4];
+  const actionCell = row.querySelectorAll('td')[6];
+  const labels = {pass:'通过',fail:'失败',block:'阻塞',skip:'跳过'};
+  const classes = {pass:'tag-pass',fail:'tag-fail',block:'tag-block',skip:'tag-skip'};
+  const icons = {pass:'fa-check',fail:'fa-xmark',block:'fa-pause',skip:'fa-forward'};
+  statusCell.innerHTML = '<span class="tag ' + classes[type] + '"><i class="fas ' + icons[type] + '" style="margin-right:4px"></i>' + labels[type] + '</span>';
+  actionCell.innerHTML = '<button class="btn btn-sm btn-ghost">重新执行</button>';
+  if (type === 'fail') {
+    actionCell.innerHTML = '<button class="btn btn-sm btn-danger" onclick="openModal(\'bugModal\')"><i class="fas fa-bug"></i> 创建Bug</button> ' + actionCell.innerHTML;
+  }
+  showToast('用例标记为' + labels[type]);
+}
+
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', function(e) {
+    if (e.target === this) closeModal(this.id);
+  });
+});
+
+document.querySelectorAll('.tabs .tab').forEach(tab => {
+  tab.addEventListener('click', function() {
+    this.parentElement.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    this.classList.add('active');
+  });
+});
+</script>
+</body>
+</html>
