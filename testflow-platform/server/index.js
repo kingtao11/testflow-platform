@@ -14,6 +14,8 @@ const bugRoutes = require('./routes/bugs');
 const reportRoutes = require('./routes/reports');
 const userRoutes = require('./routes/users');
 const aiRoutes = require('./routes/ai');
+const promptTemplateRoutes = require('./routes/prompt-templates');
+const kbConfigRoutes = require('./routes/kb-config');
 const adminAiRoutes = require('./routes/admin-ai');
 const emailRoutes = require('./routes/email');
 
@@ -23,7 +25,7 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 
 // Multer setup for file uploads
-const uploadDir = path.join(__dirname, 'uploads');
+const uploadDir = process.env.UPLOAD_DIR || path.join(__dirname, 'uploads');
 const upload = multer({
   dest: uploadDir,
   limits: { fileSize: 10 * 1024 * 1024 },
@@ -50,6 +52,8 @@ app.use('/api/projects/:projectId/reports', reportRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/projects/:projectId/users', userRoutes);
 app.use('/api/projects/:projectId/ai', aiRoutes);
+app.use('/api/projects/:projectId/ai/templates', promptTemplateRoutes);
+app.use('/api/projects/:projectId/ai/kb', kbConfigRoutes);
 app.use('/api/admin/ai', adminAiRoutes);
 app.use('/api/admin/smtp', emailRoutes);
 app.use('/api/reports', emailRoutes);

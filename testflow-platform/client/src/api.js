@@ -146,4 +146,24 @@ export const smtpConfigAPI = {
   getPresets: () => api.get('/admin/smtp/presets'),
 }
 
+// AI Prompt Templates
+export const templateAPI = {
+  list: (projectId, params) => api.get(`/projects/${projectId}/ai/templates`, { params }),
+  get: (projectId, id) => api.get(`/projects/${projectId}/ai/templates/${id}`),
+  create: (projectId, data) => api.post(`/projects/${projectId}/ai/templates`, data),
+  update: (projectId, id, data) => api.put(`/projects/${projectId}/ai/templates/${id}`, data),
+  delete: (projectId, id) => api.delete(`/projects/${projectId}/ai/templates/${id}`),
+  setDefault: (projectId, id) => api.post(`/projects/${projectId}/ai/templates/${id}/set-default`),
+  preview: (projectId, data) => api.post(`/projects/${projectId}/ai/templates/preview`, data),
+}
+
+// Knowledge Base Config
+export const kbAPI = {
+  list: (projectId) => api.get(`/projects/${projectId}/ai/kb`),
+  getAvailable: (projectId) => api.get(`/projects/${projectId}/ai/kb/available`),
+  associate: (projectId, data) => api.post(`/projects/${projectId}/ai/kb`, data),
+  update: (projectId, kbConfigId, data) => api.put(`/projects/${projectId}/ai/kb/${kbConfigId}`, data),
+  remove: (projectId, kbConfigId) => api.delete(`/projects/${projectId}/ai/kb/${kbConfigId}`),
+}
+
 export default api

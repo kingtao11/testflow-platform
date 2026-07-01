@@ -3,7 +3,7 @@ const bcrypt = require('bcryptjs');
 const fs = require('fs');
 const path = require('path');
 
-const dbPath = path.join(__dirname, 'testflow.db');
+const dbPath = process.env.DB_PATH || path.join(__dirname, 'testflow.db');
 
 // Compatibility layer: wraps sql.js to provide better-sqlite3-like API
 class BetterSqlite3Compat {
@@ -249,6 +249,36 @@ function createSchema(db) {
       updated_by INTEGER,
       FOREIGN KEY (updated_by) REFERENCES users(id)
     );
+
+    CREATE TABLE IF NOT EXISTS ai_prompt_templates (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      project_id INTEGER NOT NULL DEFAULT 0,
+      name TEXT NOT NULL,
+      description TEXT DEFAULT '',
+      type TEXT NOT NULL,
+      content TEXT NOT NULL,
+      variables TEXT DEFAULT '[]',
+      is_default INTEGER DEFAULT 0,
+      sort_order INTEGER DEFAULT 0,
+      created_by INTEGER,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS ai_kb_configs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      project_id INTEGER NOT NULL,
+      kb_id TEXT NOT NULL,
+      kb_name TEXT NOT NULL,
+      kb_type TEXT DEFAULT 'shared',
+      enabled INTEGER DEFAULT 1,
+      max_results INTEGER DEFAULT 3,
+      created_at TEXT DEFAULT (datetime('now')),
+      updated_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+      UNIQUE(project_id, kb_id)
+    );
   `);
 }
 
@@ -393,11 +423,170 @@ function runMigrations(db) {
       db.prepare('UPDATE users SET email = ? WHERE username = ?').run('zhangsan@testflow.com', 'zhangsan');
       db.prepare('UPDATE users SET email = ? WHERE username = ?').run('lisi@testflow.com', 'lisi');
       db.prepare('UPDATE users SET email = ? WHERE username = ?').run('wangwu@testflow.com', 'wangwu');
-      // zhaoliu stays NULL (demo: no email)
     }
   } catch (err) {
     console.log('Migration email column skipped (may already exist):', err.message);
   }
+
+  // Migration: Add template_id, kb_ids, kb_chunks_count to ai_generation_logs
+  try {
+    const logCols = db.prepare("PRAGMA table_info(ai_generation_logs)").all();
+    if (!logCols.some(col => col.name === 'template_id')) {
+      db.exec('ALTER TABLE ai_generation_logs ADD COLUMN template_id INTEGER DEFAULT NULL');
+    }
+    if (!logCols.some(col => col.name === 'kb_ids')) {
+      db.exec('ALTER TABLE ai_generation_logs ADD COLUMN kb_ids TEXT DEFAULT NULL');
+    }
+    if (!logCols.some(col => col.name === 'kb_chunks_count')) {
+      db.exec('ALTER TABLE ai_generation_logs ADD COLUMN kb_chunks_count INTEGER DEFAULT 0');
+    }
+  } catch (err) {
+    console.log('Migration ai_generation_logs columns skipped:', err.message);
+  }
+
+  // Migration: Seed system prompt templates if table is empty
+  try {
+    const templateCount = db.prepare('SELECT COUNT(*) as count FROM ai_prompt_templates WHERE project_id = 0').get().count;
+    if (templateCount === 0) {
+      seedPromptTemplates(db);
+    }
+  } catch (err) {
+    console.log('Migration prompt templates seed skipped:', err.message);
+  }
+}
+
+function seedPromptTemplates(db) {
+  const insertTpl = db.prepare(
+    `INSERT INTO ai_prompt_templates (project_id, name, description, type, content, variables, is_default, sort_order)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+
+  // 1. System Prompt
+  insertTpl.run(0, '默认 QA 工程师', '系统预置 | 适用于通用测试场景',
+    'system',
+    `你是一位资深 QA 测试工程师，擅长根据功能描述设计结构化的测试用例。
+
+## 输出要求
+1. 严格按照 JSON 数组格式输出，不要包含任何其他文字
+2. 每条用例必须包含：title, precondition, steps, expected_result, priority, dimension
+3. steps 必须是有序数组，每步是具体的操作动作
+4. expected_result 必须是可观测、可验证的明确结果（不能是"正常显示"、"功能正常"等空洞表述）
+5. 优先级规则：核心功能主路径→P0，重要边界/异常→P1，次要场景→P2，补充场景→P3
+
+## 测试维度说明
+- functional: 功能验证——验证功能按预期正常工作
+- boundary: 边界值——验证输入/输出的边界条件
+- exception: 异常场景——验证错误输入、网络异常、权限不足等
+- compatibility: 兼容性——验证不同浏览器/设备/分辨率
+- security: 安全性——验证 XSS/SQL 注入/越权/敏感信息泄露
+
+## 质量标准
+- 每个步骤只包含一个操作
+- 预期结果必须具体（不是"正常显示"而是"显示欢迎页，用户名显示为XXX"）
+- 边界值用例必须说明具体的边界值
+- 异常场景必须说明具体的异常输入
+- 不要生成重复或高度相似的用例
+
+{{kb_context}}
+
+请仅输出 JSON 数组，不要输出任何解释文字。`,
+    JSON.stringify(['kb_context']), 1, 0);
+
+  // 2. Dimension Analysis
+  insertTpl.run(0, '默认维度分析', '系统预置 | 分析功能覆盖维度',
+    'dimension_analysis',
+    `请分析以下功能描述，识别需要测试的覆盖维度和子场景。
+
+功能描述：{{description}}
+
+{{kb_context}}
+
+请输出 JSON 格式，结构如下：
+{
+  "dimensions": {
+    "functional": ["具体功能场景1", "具体功能场景2"],
+    "boundary": ["具体边界场景1", "具体边界场景2"],
+    "exception": ["具体异常场景1", "具体异常场景2"],
+    "security": ["具体安全场景1"],
+    "compatibility": ["具体兼容场景1"]
+  },
+  "total_scenarios_estimate": 20
+}
+
+规则：
+1. 只包含有实际测试意义的维度（如果功能不涉及安全，可以省略 security）
+2. 每个子场景必须是具体的、可测试的（不是"验证功能正常"这种空洞描述）
+3. total_scenarios_estimate 应该是所有维度子场景的总和
+4. 优先覆盖核心功能路径，其次边界和异常
+
+仅输出 JSON，不要任何解释文字。`,
+    JSON.stringify(['description', 'kb_context']), 1, 1);
+
+  // 3. Round Generation
+  insertTpl.run(0, '默认分轮生成', '系统预置 | 覆盖率驱动的分轮生成策略',
+    'round_generation',
+    `请为以下功能生成 {{batch_size}} 条测试用例（第 {{round}} 轮）。
+
+功能描述：{{description}}
+本轮聚焦维度：{{dimension_labels}}
+本轮需覆盖的场景：
+{{uncovered_scenarios}}
+
+已有用例标题（请勿重复）：
+{{existing_titles}}
+
+{{kb_context}}
+
+要求：
+1. 每条用例必须覆盖上述场景之一，不要生成与已有用例重复或高度相似的用例
+2. 预期结果必须具体可验证，不能是空洞表述
+3. 每条用例标注 dimension 字段
+4. 优先保证质量，宁可少生成也不要凑数
+
+仅输出 JSON 数组。`,
+    JSON.stringify(['batch_size', 'round', 'description', 'dimension_labels', 'uncovered_scenarios', 'existing_titles', 'kb_context']), 1, 2);
+
+  // 4. Self Review
+  insertTpl.run(0, '默认 AI 自审', '系统预置 | AI 审查生成的用例质量',
+    'self_review',
+    `请审查以下 AI 生成的测试用例，识别需要过滤或改进的问题。
+
+用例列表：
+{{case_list}}
+
+请输出 JSON 格式：
+{
+  "filtered_indices": [需要删除的用例序号列表],
+  "improvements": [
+    { "index": 用例序号, "field": "title/expected_result/steps", "improved": "改进后的内容" }
+  ],
+  "duplicate_pairs": [[序号1, 序号2]],
+  "coverage_gaps": ["尚未覆盖的具体场景描述"]
+}
+
+审查标准：
+1. 重复判定：两条用例测试本质相同场景（只是参数略有不同）→标记为重复，保留优先级更高的
+2. 空洞判定：expected_result 包含"正常显示"、"功能正常"、"操作成功"等空洞表述→标记改进
+3. 格式判定：steps 少于 2 步或过于模糊→标记改进
+4. 覆盖判定：识别哪些场景还没有被覆盖
+
+仅输出 JSON。`,
+    JSON.stringify(['case_list']), 1, 3);
+
+  // 5. Supplement
+  insertTpl.run(0, '默认补充场景', '系统预置 | 分析遗漏场景生成补充用例',
+    'supplement',
+    `以下是已有测试用例：
+{{existing_cases}}
+
+请分析以上用例的覆盖情况，识别尚未覆盖的测试场景，生成 {{max_count}} 条补充用例。确保：
+1. 不与已有用例重复
+2. 聚焦遗漏的边界、异常、逆向场景
+3. 每条用例标注属于哪个遗漏维度
+4. 测试维度参考：{{dimension_labels}}
+
+{{kb_context}}`,
+    JSON.stringify(['existing_cases', 'max_count', 'dimension_labels', 'kb_context']), 1, 4);
 }
 
 // Initialize and export

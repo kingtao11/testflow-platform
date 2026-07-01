@@ -10,6 +10,7 @@ const navItems = [
 
 const aiNavItems = [
   { path: '/ai/stats', label: 'AI 统计', icon: '✨' },
+  { path: '/ai/templates', label: 'Prompt 模板', icon: '📋' },
   { path: '/ai/config', label: 'AI 配置', icon: '⚙' },
 ]
 

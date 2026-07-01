@@ -7,8 +7,11 @@ const {
   getSystemPrompt, buildRoundPrompt, buildSelfReviewPrompt, buildSupplementPrompt,
   callLLM, callLLMSync, parseAICases, parseDimensionAnalysis, parseSelfReview,
   coverageDrivenGenerate, getStats, testConnection,
+  resolveSystemPrompt, resolveDimensionAnalysisPrompt, resolveRoundPrompt,
+  resolveSelfReviewPrompt, resolveSupplementPrompt,
   PROVIDER_DEFAULTS, DIMENSION_LABELS,
 } = require('../ai-service');
+const kbService = require('../services/kb-service');
 const crypto = require('crypto');
 
 // All AI routes require auth
@@ -17,7 +20,7 @@ router.use(authMiddleware);
 // POST /api/projects/:projectId/ai/generate - Coverage-driven multi-round generation (SSE stream)
 router.post('/generate', async (req, res) => {
   const { projectId } = req.params;
-  const { description, dimensions, suite_id, priority_hint } = req.body;
+  const { description, dimensions, suite_id, priority_hint, template_ids, kb_ids } = req.body;
   const userId = req.user.id;
 
   // Validate
@@ -39,11 +42,20 @@ router.post('/generate', async (req, res) => {
     return res.status(503).json({ success: false, error: 'AI 服务未配置，请联系管理员配置 API Key' });
   }
 
+  // Determine template_id for logging (use the primary template if multiple types specified)
+  const primaryTemplateId = template_ids ? (
+    template_ids.round_generation || template_ids.system || Object.values(template_ids).find(Boolean) || null
+  ) : null;
+
+  // Resolve template_ids defaults
+  const templateIds = template_ids || {};
+
   // Create generation log
   const logResult = db.prepare(
-    `INSERT INTO ai_generation_logs (user_id, project_id, suite_id, description, dimensions, max_count, model_provider, model_name, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'generating')`
-  ).run(userId, parseInt(projectId), suite_id || null, description, JSON.stringify(dimensions), 0, config.model_provider, config.model_name);
+    `INSERT INTO ai_generation_logs (user_id, project_id, suite_id, description, dimensions, max_count, model_provider, model_name, status, template_id, kb_ids)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'generating', ?, ?)`
+  ).run(userId, parseInt(projectId), suite_id || null, description, JSON.stringify(dimensions), 0, config.model_provider, config.model_name,
+    primaryTemplateId, kb_ids ? JSON.stringify(kb_ids) : null);
   const generationId = logResult.lastInsertRowid;
   db.save();
 
@@ -62,10 +74,54 @@ router.post('/generate', async (req, res) => {
   sendSSE('start', { generation_id: generationId, message: '开始覆盖率驱动生成...' });
 
   const startTime = Date.now();
+  let kbContext = '';
+  let kbChunksCount = 0;
 
   try {
-    // Use the multi-round coverage-driven generator (regular async function)
-    const result = await coverageDrivenGenerate(description, dimensions, config, sendSSE);
+    // ---- Pre-generation: Knowledge Base Retrieval ----
+    if (kb_ids && Array.isArray(kb_ids) && kb_ids.length > 0) {
+      sendSSE('phase', { phase: 'kb_retrieval', message: '正在从知识库检索相关文档...' });
+
+      try {
+        const kbResult = await kbService.retrieveKnowledge(parseInt(projectId), kb_ids, description, 8000);
+        kbContext = kbResult.context;
+        kbChunksCount = kbResult.chunksCount;
+
+        if (kbContext) {
+          sendSSE('kb_context', {
+            kb_count: kb_ids.length,
+            chunks_count: kbChunksCount,
+            total_chars: kbContext.length,
+            message: `已从 ${kb_ids.length} 个知识库检索到 ${kbChunksCount} 段相关内容`,
+          });
+        } else {
+          sendSSE('kb_context', {
+            kb_count: kb_ids.length,
+            chunks_count: 0,
+            total_chars: 0,
+            message: '知识库检索无匹配结果，将基于功能描述生成',
+          });
+        }
+      } catch (kbErr) {
+        console.error('KB retrieval failed:', kbErr.message);
+        sendSSE('kb_context', {
+          kb_count: kb_ids.length,
+          chunks_count: 0,
+          total_chars: 0,
+          message: `知识库检索失败: ${kbErr.message}，将继续基于功能描述生成`,
+        });
+      }
+    }
+
+    // Update log with kb_chunks_count
+    db.prepare('UPDATE ai_generation_logs SET kb_chunks_count = ? WHERE id = ?').run(kbChunksCount, generationId);
+    db.save();
+
+    // Use the multi-round coverage-driven generator with template + KB support
+    const result = await coverageDrivenGenerate(
+      description, dimensions, config, sendSSE,
+      parseInt(projectId), templateIds, kbContext
+    );
 
     const { cases, coverage, rounds } = result;
     const durationMs = Date.now() - startTime;

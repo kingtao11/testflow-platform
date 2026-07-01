@@ -9,6 +9,7 @@ import Bugs from './pages/Bugs'
 import Reports from './pages/Reports'
 import AIConfig from './pages/AIConfig'
 import AIStats from './pages/AIStats'
+import PromptTemplates from './pages/PromptTemplates'
 import SmtpConfig from './pages/SmtpConfig'
 
 function ProtectedRoute({ children }) {
@@ -44,6 +45,7 @@ export default function App() {
         <Route path="projects/:projectId/reports" element={<Reports />} />
         <Route path="projects/:projectId/ai/config" element={<AIConfig />} />
         <Route path="projects/:projectId/ai/stats" element={<AIStats />} />
+        <Route path="projects/:projectId/ai/templates" element={<PromptTemplates />} />
         <Route path="projects/:projectId/smtp-config" element={<SmtpConfig />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

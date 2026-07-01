@@ -511,7 +511,7 @@ function isCoverageComplete(coverageMap, targetDimensions) {
 // MULTI-ROUND GENERATION ENGINE
 // ============================================================
 
-async function coverageDrivenGenerate(description, dimensions, config, sendSSE) {
+async function coverageDrivenGenerate(description, dimensions, config, sendSSE, projectId = null, templateIds = {}, kbContext = '') {
   const MAX_ROUNDS = 4; // Maximum rounds to prevent infinite loops
   const MAX_TOTAL_CASES = 30; // Soft ceiling - stop if we hit this even if not fully covered
 
@@ -523,7 +523,7 @@ async function coverageDrivenGenerate(description, dimensions, config, sendSSE) 
   // ---- Phase 1: Dimension Analysis ----
   sendSSE('phase', { phase: 'analysis', message: '分析功能覆盖维度...' });
 
-  const analysisPrompt = buildDimensionAnalysisPrompt(description);
+  const analysisPrompt = resolveDimensionAnalysisPrompt(projectId, templateIds.dimension_analysis, description, kbContext);
   const analysisContent = await callLLMSync(
     [{ role: 'system', content: '你是一位资深 QA 工程师，擅长分析功能测试覆盖维度。仅输出 JSON。' },
      { role: 'user', content: analysisPrompt }],
@@ -600,14 +600,14 @@ async function coverageDrivenGenerate(description, dimensions, config, sendSSE) 
     });
 
     // Build prompt for this round
-    const roundPrompt = buildRoundPrompt(description, targetDims, {
+    const roundPrompt = resolveRoundPrompt(projectId, templateIds.round_generation, description, targetDims, {
       round,
       targetDimensions: targetDims,
       uncoveredScenarios: uncovered.length > 0 ? uncovered : ['全面覆盖各维度基本场景'],
       existingTitles: allCases.map(c => c.title),
-    });
+    }, kbContext);
 
-    const systemPrompt = getSystemPrompt();
+    const systemPrompt = resolveSystemPrompt(projectId, templateIds.system, kbContext);
     const messages = [
       { role: 'system', content: systemPrompt },
       { role: 'user', content: roundPrompt },
@@ -663,7 +663,7 @@ async function coverageDrivenGenerate(description, dimensions, config, sendSSE) 
     if (acceptedNewCases.length >= 3) {
       sendSSE('phase', { phase: 'self_review', round, message: `第 ${round} 轮自审去重...` });
 
-      const reviewPrompt = buildSelfReviewPrompt(acceptedNewCases);
+      const reviewPrompt = resolveSelfReviewPrompt(projectId, templateIds.self_review, acceptedNewCases);
       const reviewContent = await callLLMSync(
         [{ role: 'system', content: '你是一位 QA 审查专家，负责审核测试用例质量。仅输出 JSON。' },
          { role: 'user', content: reviewPrompt }],
@@ -893,6 +893,178 @@ async function testConnection(config) {
   }
 }
 
+// ============================================================
+// PROMPT TEMPLATE RENDERING ENGINE
+// ============================================================
+
+/**
+ * Extract variable names from template content
+ */
+function extractVariables(content) {
+  const matches = content.match(/\{\{(\w+)\}\}/g) || [];
+  return [...new Set(matches.map(m => m.replace(/^\{\{|\}\}$/g, '')))];
+}
+
+/**
+ * Render a template by replacing {{variables}} with actual values
+ * @param {string} template - Template content with {{var}} placeholders
+ * @param {object} variables - Map of variable names to values
+ * @returns {string} Rendered prompt
+ */
+function renderTemplate(template, variables) {
+  return template.replace(/\{\{(\w+)\}\}/g, (match, varName) => {
+    const value = variables[varName];
+    if (value === undefined || value === null) return '';
+    // Truncate kb_context to prevent token overflow
+    if (varName === 'kb_context' && typeof value === 'string' && value.length > 4000) {
+      return value.slice(0, 4000) + '\n...(内容已截断)';
+    }
+    return String(value);
+  });
+}
+
+/**
+ * Get the template to use for a given type, respecting user preference and defaults
+ * @param {number} projectId
+ * @param {string} type - Template type
+ * @param {number|null} specifiedId - User-specified template ID (from generate request)
+ * @returns {object|null} Template row { id, content, variables } or null
+ */
+function getTemplate(projectId, type, specifiedId = null) {
+  // If user specified a template ID, use it directly
+  if (specifiedId) {
+    const tpl = db.prepare(
+      'SELECT * FROM ai_prompt_templates WHERE id = ? AND (project_id = ? OR project_id = 0)'
+    ).get(specifiedId, projectId);
+    if (tpl) return tpl;
+  }
+
+  // Find project-level default template
+  const projectDefault = db.prepare(
+    'SELECT * FROM ai_prompt_templates WHERE project_id = ? AND type = ? AND is_default = 1 LIMIT 1'
+  ).get(projectId, type);
+  if (projectDefault) return projectDefault;
+
+  // Fallback to system default template
+  const systemDefault = db.prepare(
+    'SELECT * FROM ai_prompt_templates WHERE project_id = 0 AND type = ? AND is_default = 1 LIMIT 1'
+  ).get(type);
+  return systemDefault || null;
+}
+
+/**
+ * Resolve system prompt - use template if available, otherwise use hardcoded
+ */
+function resolveSystemPrompt(projectId, templateId, kbContext) {
+  const template = getTemplate(projectId, 'system', templateId);
+  if (template) {
+    const tplVars = JSON.parse(template.variables || '[]');
+    const variables = {};
+    if (tplVars.includes('kb_context')) variables.kb_context = kbContext || '';
+    return renderTemplate(template.content, variables);
+  }
+  // Fallback to hardcoded
+  if (kbContext) {
+    return getSystemPrompt().replace('{{kb_context}}', kbContext);
+  }
+  return getSystemPrompt();
+}
+
+/**
+ * Resolve dimension analysis prompt
+ */
+function resolveDimensionAnalysisPrompt(projectId, templateId, description, kbContext) {
+  const template = getTemplate(projectId, 'dimension_analysis', templateId);
+  if (template) {
+    const tplVars = JSON.parse(template.variables || '[]');
+    const variables = { description };
+    if (tplVars.includes('kb_context')) variables.kb_context = kbContext || '';
+    return renderTemplate(template.content, variables);
+  }
+  // Fallback to hardcoded with kb_context injection
+  if (kbContext) {
+    return buildDimensionAnalysisPrompt(description) + `\n\n业务知识参考：\n${kbContext}`;
+  }
+  return buildDimensionAnalysisPrompt(description);
+}
+
+/**
+ * Resolve round generation prompt
+ */
+function resolveRoundPrompt(projectId, templateId, description, dimensions, roundInfo, kbContext) {
+  const { round, targetDimensions, uncoveredScenarios, existingTitles } = roundInfo;
+  const template = getTemplate(projectId, 'round_generation', templateId);
+
+  const dimNames = targetDimensions.map(d => DIMENSION_LABELS[d] || d).join('、');
+  const uncoveredList = uncoveredScenarios.length > 0
+    ? uncoveredScenarios.map(s => `- ${s}`).join('\n')
+    : '- 全面覆盖各维度基本场景';
+  const existingTitlesList = existingTitles.length > 0
+    ? existingTitles.map(t => `  - ${t}`).join('\n')
+    : '（暂无已有用例）';
+  const batchSize = round === 1 ? 8 : 5;
+  const roundLabel = round === 1 ? '第一轮' : `第 ${round} 轮（补充覆盖）`;
+
+  if (template) {
+    const tplVars = JSON.parse(template.variables || '[]');
+    const variables = {
+      batch_size: String(batchSize),
+      round: String(round),
+      description,
+      dimensions: targetDimensions.join(', '),
+      dimension_labels: dimNames,
+      uncovered_scenarios: uncoveredList,
+      existing_titles: existingTitlesList,
+    };
+    if (tplVars.includes('kb_context')) variables.kb_context = kbContext || '';
+    if (tplVars.includes('priority_hint')) variables.priority_hint = '';
+    return renderTemplate(template.content, variables);
+  }
+
+  // Fallback to hardcoded
+  return buildRoundPrompt(description, targetDims, roundInfo);
+}
+
+/**
+ * Resolve self-review prompt
+ */
+function resolveSelfReviewPrompt(projectId, templateId, cases) {
+  const caseList = cases.map((c, i) =>
+    `${i + 1}. [${c.ai_dimension}] ${c.title}\n   步骤: ${Array.isArray(c.steps) ? c.steps.join('→') : c.steps}\n   预期: ${c.expected_result}`
+  ).join('\n');
+
+  const template = getTemplate(projectId, 'self_review', templateId);
+  if (template) {
+    const tplVars = JSON.parse(template.variables || '[]');
+    const variables = { case_list: caseList };
+    return renderTemplate(template.content, variables);
+  }
+
+  return buildSelfReviewPrompt(cases);
+}
+
+/**
+ * Resolve supplement prompt
+ */
+function resolveSupplementPrompt(projectId, templateId, existingCases, dimensions, maxCount, kbContext) {
+  const dimensionNames = dimensions.map(d => DIMENSION_LABELS[d] || d).join('、');
+  const casesSummary = existingCases.map((c, i) => `${i + 1}. ${c.title} (维度: ${c.ai_dimension || '未知'})`).join('\n');
+
+  const template = getTemplate(projectId, 'supplement', templateId);
+  if (template) {
+    const tplVars = JSON.parse(template.variables || '[]');
+    const variables = {
+      existing_cases: casesSummary,
+      max_count: String(maxCount),
+      dimension_labels: dimensionNames,
+    };
+    if (tplVars.includes('kb_context')) variables.kb_context = kbContext || '';
+    return renderTemplate(template.content, variables);
+  }
+
+  return buildSupplementPrompt(existingCases, dimensions, maxCount);
+}
+
 module.exports = {
   getAIConfig,
   updateAIConfig,
@@ -903,6 +1075,16 @@ module.exports = {
   buildSelfReviewPrompt,
   buildSupplementPrompt,
   buildUserPrompt: buildRoundPrompt, // backward compat
+  // Template rendering engine
+  extractVariables,
+  renderTemplate,
+  getTemplate,
+  resolveSystemPrompt,
+  resolveDimensionAnalysisPrompt,
+  resolveRoundPrompt,
+  resolveSelfReviewPrompt,
+  resolveSupplementPrompt,
+  // Core
   callLLM,
   callLLMSync,
   parseAICases,

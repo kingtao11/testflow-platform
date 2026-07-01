@@ -3,6 +3,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { aiAPI, suiteAPI } from '../api'
 import { useToast } from '../context/ToastContext'
 import { useParams } from 'react-router-dom'
+import TemplateSelector from './TemplateSelector'
+import KBSelector from './KBSelector'
 
 const DIMENSIONS = [
   { key: 'functional', label: '功能验证', color: 'bg-green-100 text-green-700 border-green-300', icon: '✅' },
@@ -45,6 +47,9 @@ export default function AIGenerateModal({ isOpen, onClose, suites = [], suppleme
   const [reviewMessages, setReviewMessages] = useState([]) // [{round, message, type}]
   const [roundMessages, setRoundMessages] = useState([]) // [{round, message}]
   const [phaseMessage, setPhaseMessage] = useState('')
+  const [templateIds, setTemplateIds] = useState({})
+  const [kbIds, setKbIds] = useState([])
+  const [showAdvanced, setShowAdvanced] = useState(false)
 
   const timerRef = useRef(null)
   const caseCountRef = useRef(0)
@@ -135,7 +140,14 @@ export default function AIGenerateModal({ isOpen, onClose, suites = [], suppleme
     try {
       const requestData = supplementMode
         ? { suite_id: targetSuiteId || undefined, dimensions: selectedDimensions, max_count: 15 }
-        : { description, dimensions: selectedDimensions, suite_id: targetSuiteId || undefined, priority_hint: priorityHint }
+        : {
+            description,
+            dimensions: selectedDimensions,
+            suite_id: targetSuiteId || undefined,
+            priority_hint: priorityHint,
+            template_ids: Object.keys(templateIds).length > 0 ? templateIds : undefined,
+            kb_ids: kbIds.length > 0 ? kbIds : undefined,
+          }
 
       const response = supplementMode
         ? await aiAPI.supplement(projectId, requestData)
@@ -444,6 +456,52 @@ export default function AIGenerateModal({ isOpen, onClose, suites = [], suppleme
                   <span>💡</span>
                   <span>覆盖率驱动模式：AI 会先分析功能覆盖维度，然后分轮次生成用例，每轮自动去重和质量过滤，直到所有维度场景覆盖完整为止。无需手动设置数量上限。</span>
                 </div>
+              )}
+
+              {/* Prompt Template Selector */}
+              {!supplementMode && (
+                <details className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+                  <summary className="px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-gray-700">🤖 Prompt 模板</span>
+                      <span className="text-xs text-gray-400">
+                        {Object.keys(templateIds).length > 0
+                          ? `已选择 ${Object.keys(templateIds).length} 个模板`
+                          : '使用系统默认'}
+                      </span>
+                    </div>
+                  </summary>
+                  <div className="px-4 pb-4 border-t border-gray-100 pt-3">
+                    <TemplateSelector
+                      projectId={projectId}
+                      value={templateIds}
+                      onChange={setTemplateIds}
+                    />
+                  </div>
+                </details>
+              )}
+
+              {/* Knowledge Base Selector */}
+              {!supplementMode && (
+                <details className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+                  <summary className="px-4 py-3 cursor-pointer hover:bg-gray-50 transition-colors">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-gray-700">📚 知识库</span>
+                      <span className="text-xs text-gray-400">
+                        {kbIds.length > 0
+                          ? `已选择 ${kbIds.length} 个知识库`
+                          : '未选择'}
+                      </span>
+                    </div>
+                  </summary>
+                  <div className="px-4 pb-4 border-t border-gray-100 pt-3">
+                    <KBSelector
+                      projectId={projectId}
+                      value={kbIds}
+                      onChange={setKbIds}
+                    />
+                  </div>
+                </details>
               )}
 
               {/* Description */}
